@@ -638,4 +638,38 @@ contract ASFAdapter8414Test is ASFBase {
         assertEq(uint8(task.submissionOf(id, sid2).status), uint8(ITaskTender.SubmissionStatus.Accepted));
         assertGt(worker.balance, before);
     }
+
+    function test_N80_the_fulfiller_resumes_its_own_binding_once_the_publisher_withdraws_its_stop() public {
+        ASFTaskTenderAdapter a = adapterRequiringPublisher();
+        bytes32 b = selfAdoptWithIntervener(worker, keccak256("w"), taskPublisher, T.RIGHT_SUSPEND);
+        uint256 id = task.mintTask(owner, taskPublisher, address(a), TD, TH, "ipfs://task-v1", terms(7 days));
+        vm.prank(funder);
+        task.fundTask{value: 2 ether}(id, 2 ether);
+        vm.prank(taskPublisher);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("report"));
+        // the suspend-only publisher cannot resume, and the fulfiller cannot while the publisher's stop stands
+        vm.prank(taskPublisher);
+        vm.expectRevert(ASFErrors.NotAuthorized.selector);
+        reg.resume(b, bytes32(0));
+        vm.prank(worker);
+        vm.expectRevert(ASFErrors.NotAuthorized.selector);
+        reg.resume(b, bytes32(0));
+        uint256 sid = submit(worker, id);
+        a.judge(id, sid);
+        assertEq(uint8(task.submissionOf(id, sid).status), uint8(ITaskTender.SubmissionStatus.Rejected));
+        // the publisher withdraws its stop: the binding stays suspended until its adopter resumes it
+        vm.prank(taskPublisher);
+        reg.liftStop(worker, ASFKeys.accountSubjectKey(worker), address(specs), specId, taskPublisher, keccak256("cleared"));
+        (T.Verdict v,, T.Reason[] memory reasons) = a.evaluate(worker);
+        assertVerdict(v, T.Verdict.NotSatisfied);
+        assertReason(reasons[0], T.Reason.Suspended);
+        // the fulfiller resumes the same binding, without adopting again, and is accepted and paid
+        vm.prank(worker);
+        reg.resume(b, keccak256("resumed"));
+        uint256 sid2 = submit(worker, id);
+        uint256 before = worker.balance;
+        a.judge(id, sid2);
+        assertEq(uint8(task.submissionOf(id, sid2).status), uint8(ITaskTender.SubmissionStatus.Accepted));
+        assertGt(worker.balance, before);
+    }
 }
