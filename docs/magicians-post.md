@@ -1,9 +1,10 @@
 # ERC-8468: Agent Safety Framework (ASF)
 
 Pull request: https://github.com/ethereum/ERCs/pull/2113 (ERC-8468, number assigned on 2026-10-27; merged as a Draft on 2026-11-25 with the text of revision 10, published at https://eips.ethereum.org/EIPS/eip-8468)
+Update pull request: https://github.com/ethereum/ERCs/pull/2249 (revision 11, merged on 2026-11-30)
 Repository: https://github.com/garyyang-finchip/agent-safety-framework (reference implementation, schemas, vectors, worked examples, two closed-loop consumers, design memo)
 
-Current text: revision 11 (see the revision note below and the replies that introduce each revision). Revision 10 is the text merged as a Draft; revision 11 follows in an update pull request. The revision-10 contracts are deployed and verified on Sepolia (third evidence run, 2026-11-15; see "Closing the loop"); revision 11 changes `ASFLifecycle` only and is not deployed.
+Current text: revision 11 (see the revision note below and the replies that introduce each revision). The revision-10 contracts are deployed and verified on Sepolia (third evidence run, 2026-11-15; see "Closing the loop"); revision 11 changes `ASFLifecycle` only and is not deployed.
 
 ## The gap
 
