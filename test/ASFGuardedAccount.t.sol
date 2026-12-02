@@ -438,4 +438,88 @@ contract ASFGuardedAccountTest is ASFBase {
         vm.expectRevert();
         gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
     }
+    function test_N81_a_released_record_starts_afresh_so_both_orders_end_the_same() public {
+        // the account's clause requires the guardian, suspend-only; the principal's binding names the guardian and an
+        // additional suspend-only intervener of its own
+        T.Clause memory c = clauseFor(user, subjectAgent, bytes32(0), 1);
+        c.enforcement = T.ENFORCED_ACCOUNT;
+        c.interveners = new T.Intervener[](1);
+        c.interveners[0] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND});
+        ASFGuardedAccount gacct = new ASFGuardedAccount(reg, user, agent, one(c));
+        T.BindingInput memory i = input(keccak256("wallet-r"));
+        i.enforcement = T.ENFORCED_ACCOUNT;
+        i.interveners = new T.Intervener[](2);
+        i.interveners[0] = T.Intervener({account: rando, rights: T.RIGHT_SUSPEND});
+        i.interveners[1] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND});
+        bytes32 b = adoptAs(user, i);
+        vm.startPrank(user);
+        gacct.presentBindings(ids1(b));
+        gacct.setDeriskAllowed(address(desk), LendingDesk.repay.selector, true);
+        vm.stopPrank();
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (100)));
+
+        // the additional intervener stops everything and withdraws: the record is released, still at full stop
+        vm.prank(rando);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("rando"), keccak256("alert"));
+        vm.prank(rando);
+        reg.liftStop(user, subjectAgent, address(specs), specId, rando, keccak256("withdrawn"));
+        uint256 released = vm.snapshotState();
+
+        // order A: the guardian's de-risk-only suspension lands before the principal resumes. Under revision 11 the
+        // record became the guardian's at full stop | de-risk only, repayment was refused and the principal could
+        // not resume
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
+        T.Binding memory a = reg.bindingOf(b);
+        assertEq(a.suspendedBy, guardian);
+        assertEq(a.restrictions, T.RESTRICT_DERISK_ONLY, "the withdrawn full stop is not inherited");
+        assertEq(a.responseRef, keccak256("guardian"));
+        bytes32 recordA = keccak256(abi.encode(a));
+        (T.Verdict vA, T.Reason[] memory rA, uint8[] memory sA) = gacct.status();
+        assertVerdict(vA, T.Verdict.NotSatisfied);
+        assertEq(sA[0], T.RESTRICT_DERISK_ONLY);
+        vm.prank(user);
+        vm.expectRevert(ASFErrors.NotAuthorized.selector);
+        reg.resume(b, bytes32(0));
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
+        vm.prank(agent);
+        vm.expectRevert();
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        assertEq(desk.debt(address(gacct)), 60);
+
+        // order B: the principal resumes first, then the same suspension; both orders end the same
+        vm.revertToState(released);
+        vm.prank(user);
+        reg.resume(b, keccak256("reopened"));
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
+        assertEq(keccak256(abi.encode(reg.bindingOf(b))), recordA, "same record in both orders");
+        (T.Verdict vB, T.Reason[] memory rB, uint8[] memory sB) = gacct.status();
+        assertVerdict(vB, vA);
+        assertReason(rB[0], rA[0]);
+        assertEq(sB[0], sA[0]);
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
+        vm.prank(agent);
+        vm.expectRevert();
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        assertEq(desk.debt(address(gacct)), 60);
+
+        // the principal's own full stop is different: it stands by the principal's choice, so the same suspension
+        // by the guardian widens it and does not narrow it, and repayment stays closed
+        vm.revertToState(released);
+        vm.startPrank(user);
+        reg.resume(b, bytes32(0));
+        reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("own"), keccak256("own"));
+        vm.stopPrank();
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
+        assertEq(reg.bindingOf(b).suspendedBy, guardian);
+        assertEq(reg.bindingOf(b).restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
+        vm.prank(agent);
+        vm.expectRevert();
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
+    }
 }
