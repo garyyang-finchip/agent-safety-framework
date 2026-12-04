@@ -507,8 +507,9 @@ contract ASFGuardedAccountTest is ASFBase {
         gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
         assertEq(desk.debt(address(gacct)), 60);
 
-        // the principal's own full stop is different: it stands by the principal's choice, so the same suspension
-        // by the guardian widens it and does not narrow it, and repayment stays closed
+        // the principal's own full stop is started afresh in the same way (revision 13): it binds only its own record
+        // and the principal could have resumed it at any moment, so the guardian's suspension leaves the same record
+        // as in both orders above, and a sibling the principal presents instead reports the same set in force
         vm.revertToState(released);
         vm.startPrank(user);
         reg.resume(b, bytes32(0));
@@ -516,10 +517,94 @@ contract ASFGuardedAccountTest is ASFBase {
         vm.stopPrank();
         vm.prank(guardian);
         reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
-        assertEq(reg.bindingOf(b).suspendedBy, guardian);
-        assertEq(reg.bindingOf(b).restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
+        assertEq(keccak256(abi.encode(reg.bindingOf(b))), recordA, "same record as in both orders");
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
         vm.prank(agent);
         vm.expectRevert();
-        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        T.BindingInput memory j = input(keccak256("wallet-r-sibling"));
+        j.enforcement = T.ENFORCED_ACCOUNT;
+        j.interveners = i.interveners;
+        bytes32 sibling = adoptAs(user, j);
+        vm.prank(user);
+        gacct.presentBindings(ids1(sibling));
+        (,, uint8[] memory sS) = gacct.status();
+        assertEq(sS[0], sA[0], "presenting a sibling changes nothing");
+    }
+    function twoIntervenerAccount(bytes32 salt) internal returns (ASFGuardedAccount gacct, bytes32 b) {
+        // the account's clause requires the guardian, suspend-only; the principal's binding also names an additional
+        // suspend-only intervener of its own
+        T.Clause memory c = clauseFor(user, subjectAgent, bytes32(0), 1);
+        c.enforcement = T.ENFORCED_ACCOUNT;
+        c.interveners = new T.Intervener[](1);
+        c.interveners[0] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND});
+        gacct = new ASFGuardedAccount(reg, user, agent, one(c));
+        T.BindingInput memory i = input(salt);
+        i.enforcement = T.ENFORCED_ACCOUNT;
+        i.interveners = new T.Intervener[](2);
+        i.interveners[0] = T.Intervener({account: rando, rights: T.RIGHT_SUSPEND});
+        i.interveners[1] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND});
+        b = adoptAs(user, i);
+        vm.startPrank(user);
+        gacct.presentBindings(ids1(b));
+        gacct.setDeriskAllowed(address(desk), LendingDesk.repay.selector, true);
+        vm.stopPrank();
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (100)));
+    }
+
+    function canRepay(ASFGuardedAccount gacct) internal returns (bool ok) {
+        vm.prank(agent);
+        try gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (1))) {
+            ok = true;
+        } catch {}
+    }
+
+    function test_N85_a_withdrawn_widening_leaves_the_record_and_a_withdrawal_never_tightens_it() public {
+        // revision 12 kept a widening in a record after the widening intervener withdrew, as long as another
+        // intervener held the record, and a record released by its last holder kept every set recorded into it
+        (ASFGuardedAccount gacct, bytes32 b) = twoIntervenerAccount(keccak256("wallet-w"));
+        uint256 clean = vm.snapshotState();
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
+        assertTrue(canRepay(gacct), "de-risk only keeps repayment open");
+        // the additional intervener widens with a full stop: repayment closes while its stop stands
+        vm.prank(rando);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("rando"), keccak256("alert"));
+        assertFalse(canRepay(gacct));
+        // it withdraws: the record is the guardian's de-risk only again, repayment reopens, and the principal still
+        // cannot resume what the guardian holds
+        vm.prank(rando);
+        reg.liftStop(user, subjectAgent, address(specs), specId, rando, keccak256("withdrawn"));
+        (,, uint8[] memory s1) = gacct.status();
+        assertEq(s1[0], T.RESTRICT_DERISK_ONLY);
+        assertTrue(canRepay(gacct));
+        vm.prank(user);
+        vm.expectRevert(ASFErrors.NotAuthorized.selector);
+        reg.resume(b, bytes32(0));
+
+        // a withdrawal never tightens a record: the additional intervener stops everything first and the guardian
+        // widens with de-risk only; when the first withdraws repayment opens, and when the guardian withdraws as well
+        // the released record keeps the guardian's de-risk only, not every set it carried, until the principal resumes
+        vm.revertToState(clean);
+        vm.prank(rando);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("rando"), keccak256("alert"));
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
+        assertFalse(canRepay(gacct));
+        vm.prank(rando);
+        reg.liftStop(user, subjectAgent, address(specs), specId, rando, keccak256("withdrawn"));
+        assertTrue(canRepay(gacct));
+        vm.prank(guardian);
+        reg.liftStop(user, subjectAgent, address(specs), specId, guardian, keccak256("closed"));
+        (, T.Reason[] memory r2, uint8[] memory s2) = gacct.status();
+        assertReason(r2[0], T.Reason.Suspended);
+        assertEq(s2[0], T.RESTRICT_DERISK_ONLY, "the released record keeps its last holder's set");
+        assertTrue(canRepay(gacct));
+        vm.prank(user);
+        reg.resume(b, keccak256("reopened"));
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
     }
 }

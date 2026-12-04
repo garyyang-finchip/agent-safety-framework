@@ -579,15 +579,15 @@ contract ASFAdapter8414Test is ASFBase {
         reg.suspend(b, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("report"));
         T.Binding memory rec = reg.bindingOf(b);
         assertEq(rec.suspendedBy, taskPublisher, "the record is the publisher's now");
-        assertEq(rec.restrictions, T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP);
-        // the fulfiller can no longer resume what it started; judgment rejects with the set in force, full stop included
+        assertEq(rec.restrictions, T.RESTRICT_FULL_STOP, "the publisher's suspension starts the record afresh");
+        // the fulfiller can no longer resume what it started; judgment rejects with the set in force, a full stop
         vm.prank(worker);
         vm.expectRevert(ASFErrors.NotAuthorized.selector);
         reg.resume(b, bytes32(0));
         (T.Verdict v, T.Reason[] memory reasons, uint8[] memory sets) = reg.check(a.requirementFor(worker), ids1(b));
         assertVerdict(v, T.Verdict.NotSatisfied);
         assertReason(reasons[0], T.Reason.Suspended);
-        assertEq(sets[0], T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP);
+        assertEq(sets[0], T.RESTRICT_FULL_STOP);
         a.judge(id, sid);
         assertEq(uint8(task.submissionOf(id, sid).status), uint8(ITaskTender.SubmissionStatus.Rejected));
         // terminate-and-readopt does not escape the publisher's stop; the publisher lifts it and the fresh binding is admitted
