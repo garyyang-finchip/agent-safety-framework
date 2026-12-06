@@ -579,8 +579,12 @@ contract ASFAdapter8414Test is ASFBase {
         reg.suspend(b, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("report"));
         T.Binding memory rec = reg.bindingOf(b);
         assertEq(rec.suspendedBy, taskPublisher, "the record is the publisher's now");
-        assertEq(rec.restrictions, T.RESTRICT_FULL_STOP, "the publisher's suspension starts the record afresh");
-        // the fulfiller can no longer resume what it started; judgment rejects with the set in force, a full stop
+        assertEq(rec.restrictions, T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP, "the publisher's set joins the fulfiller's own");
+        // the fulfiller's resumption withdraws only its own share: the record stays at the publisher's full stop, and a
+        // second resumption has nothing left to withdraw; judgment rejects with the set in force, a full stop
+        vm.prank(worker);
+        reg.resume(b, bytes32(0));
+        assertEq(reg.bindingOf(b).restrictions, T.RESTRICT_FULL_STOP);
         vm.prank(worker);
         vm.expectRevert(ASFErrors.NotAuthorized.selector);
         reg.resume(b, bytes32(0));

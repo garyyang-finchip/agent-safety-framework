@@ -507,9 +507,10 @@ contract ASFGuardedAccountTest is ASFBase {
         gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
         assertEq(desk.debt(address(gacct)), 60);
 
-        // the principal's own full stop is started afresh in the same way (revision 13): it binds only its own record
-        // and the principal could have resumed it at any moment, so the guardian's suspension leaves the same record
-        // as in both orders above, and a sibling the principal presents instead reports the same set in force
+        // the principal's own full stop is its share and stays when the guardian suspends (revision 14): repayment
+        // stays closed on the record until the principal withdraws its share, which leaves the same record as in both
+        // orders above; a sibling the principal presents instead is not touched by its share, which is the
+        // principal's own choice, and reports what the record reports once the share is withdrawn
         vm.revertToState(released);
         vm.startPrank(user);
         reg.resume(b, bytes32(0));
@@ -517,12 +518,8 @@ contract ASFGuardedAccountTest is ASFBase {
         vm.stopPrank();
         vm.prank(guardian);
         reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
-        assertEq(keccak256(abi.encode(reg.bindingOf(b))), recordA, "same record as in both orders");
-        vm.prank(agent);
-        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
-        vm.prank(agent);
-        vm.expectRevert();
-        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        assertEq(reg.bindingOf(b).restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY, "the principal's share stays");
+        assertFalse(canRepay(gacct), "repayment stays closed under the principal's own full stop");
         T.BindingInput memory j = input(keccak256("wallet-r-sibling"));
         j.enforcement = T.ENFORCED_ACCOUNT;
         j.interveners = i.interveners;
@@ -530,7 +527,17 @@ contract ASFGuardedAccountTest is ASFBase {
         vm.prank(user);
         gacct.presentBindings(ids1(sibling));
         (,, uint8[] memory sS) = gacct.status();
-        assertEq(sS[0], sA[0], "presenting a sibling changes nothing");
+        assertEq(sS[0], sA[0], "a sibling carries the guardian's stop and not the principal's share");
+        vm.startPrank(user);
+        gacct.presentBindings(ids1(b));
+        reg.resume(b, keccak256("own over"));
+        vm.stopPrank();
+        assertEq(keccak256(abi.encode(reg.bindingOf(b))), recordA, "the same record as in both orders");
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.repay, (40)));
+        vm.prank(agent);
+        vm.expectRevert();
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
     }
     function twoIntervenerAccount(bytes32 salt) internal returns (ASFGuardedAccount gacct, bytes32 b) {
         // the account's clause requires the guardian, suspend-only; the principal's binding also names an additional
@@ -606,5 +613,55 @@ contract ASFGuardedAccountTest is ASFBase {
         reg.resume(b, keccak256("reopened"));
         vm.prank(agent);
         gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+    }
+
+    function test_N87_a_suspend_right_never_narrows_the_principals_own_stop() public {
+        // revision 13 started a record carrying the principal's own suspension afresh from an intervener's suspension:
+        // after the principal stopped everything because the operator's key leaked, a suspend-only intervener's milder
+        // set replaced the full stop, and the principal could neither put it back nor resume
+        T.Clause memory c = clauseFor(user, subjectAgent, bytes32(0), 1);
+        c.enforcement = T.ENFORCED_ACCOUNT;
+        ASFGuardedAccount gacct = new ASFGuardedAccount(reg, user, agent, one(c));
+        T.BindingInput memory i = input(keccak256("wallet-k"));
+        i.enforcement = T.ENFORCED_ACCOUNT;
+        i = withGuardian(i, T.RIGHT_SUSPEND);
+        bytes32 b = adoptAs(user, i);
+        vm.startPrank(user);
+        gacct.presentBindings(ids1(b));
+        gacct.setDeriskAllowed(address(desk), LendingDesk.repay.selector, true);
+        vm.stopPrank();
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (100)));
+        vm.prank(user);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("own: operator key leaked"), keccak256("leak"));
+        assertFalse(canRepay(gacct));
+
+        // the suspend-only intervener suspends with a milder set: its set joins the principal's full stop, and the
+        // operator gets nothing back
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_NO_NEW_RISK | T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("milder"));
+        (T.Verdict v, T.Reason[] memory r, uint8[] memory sets) = gacct.status();
+        assertVerdict(v, T.Verdict.NotSatisfied);
+        assertReason(r[0], T.Reason.Suspended);
+        assertEq(sets[0], T.RESTRICT_FULL_STOP | T.RESTRICT_NO_NEW_RISK | T.RESTRICT_DERISK_ONLY);
+        assertFalse(canRepay(gacct), "the principal's full stop still closes repayment");
+        vm.prank(agent);
+        vm.expectRevert();
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+
+        // the principal decides: it withdraws its share and repayment opens under the intervener's set, whose
+        // suspension stands; it puts the full stop back on the record the intervener holds and repayment closes again
+        vm.prank(user);
+        reg.resume(b, keccak256("key rotated"));
+        assertEq(uint8(reg.bindingOf(b).state), uint8(T.BindingState.Suspended), "the intervener's suspension stands");
+        assertTrue(canRepay(gacct));
+        vm.prank(user);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("leak again"));
+        assertFalse(canRepay(gacct));
+        // a further suspension by the intervener adds to its own set and leaves the principal's share in place
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, bytes32(0), keccak256("again"));
+        assertFalse(canRepay(gacct));
+        assertEq(desk.debt(address(gacct)), 99);
     }
 }

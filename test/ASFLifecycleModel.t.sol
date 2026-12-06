@@ -8,9 +8,13 @@ import {ASFTypes as T} from "asf/ASFTypes.sol";
 /// Random sequences of suspensions, resumptions, terminations and lifts by the adopter and two interveners, over two
 /// sibling bindings and a binding derived from the first, are applied to the registry and to a plain model of the
 /// rules. After every step the records, the stops, the check results for a clause that names no intervener and for
-/// one that names both, and the derived binding's result must agree, and so must whether each call was accepted. At
-/// steps where a record is suspended and no intervener holds it, the order of the adopter's resumption and an
-/// intervener's suspension is also checked directly, from the same state: both orders must end alike.
+/// one that names both, and the derived binding's result must agree, and so must whether each call was accepted.
+/// Two properties are also checked on the registry itself. After every accepted suspension, every suspended record
+/// still carries, in the set its checks return and in the set its derived binding returns, the adopter's share and
+/// the sets of the interveners that held it before, and no check that failed before passes: a suspension never works
+/// as a resumption, not even a partial one. And at random steps, from the same state, an intervener's suspension
+/// followed by the adopter's resumption and the adopter's resumption followed by the same suspension must end alike,
+/// whichever of the calls revert.
 contract ASFLifecycleModelTest is ASFBase {
     uint8 internal constant ACTIVE = 1;
     uint8 internal constant SUSPENDED = 2;
@@ -19,11 +23,11 @@ contract ASFLifecycleModelTest is ASFBase {
 
     struct MRecord {
         uint8 state;
-        bool own; // the adopter's own suspension
         address owner; // suspendedBy
         bytes32 doc; // responseRef
         uint8 recorded; // restrictions as stored
         uint64 start; // how many times the record's suspension has started
+        uint8 share; // the adopter's share: its own suspensions since the record was last Active
     }
 
     struct MHold {
@@ -93,11 +97,20 @@ contract ASFLifecycleModelTest is ASFBase {
         return live(r, 0) || live(r, 1);
     }
 
-    /// The record's set (Section 8.1): the adopter's own; the union of the holders' sets while held; once released,
-    /// the set of the last holder to withdraw.
+    /// What the adopter and the interveners hold a suspended record with: the adopter's share and the sets of the
+    /// interveners that hold it.
+    function standing(uint256 r) internal view returns (uint8 set) {
+        set = recs[r].share;
+        for (uint256 x = 0; x < 2; x++) {
+            if (live(r, x)) set |= holds[r][x].set;
+        }
+    }
+
+    /// The record's set (Section 8.1): the adopter's share, together with the union of the holders' sets while held
+    /// and, once released, the set of the last holder to withdraw.
     function recordSet(uint256 r) internal view returns (uint8 set) {
         MRecord storage rec = recs[r];
-        if (rec.own) return rec.recorded;
+        if (rec.owner == user) return rec.share;
         bool any;
         uint64 lastSeq;
         uint8 lastSet;
@@ -116,6 +129,7 @@ contract ASFLifecycleModelTest is ASFBase {
             }
         }
         if (!any) set = lastSeq != 0 ? lastSet : rec.recorded;
+        set |= rec.share;
     }
 
     function standingStops() internal view returns (uint8 set, bool any) {
@@ -153,10 +167,10 @@ contract ASFLifecycleModelTest is ASFBase {
     function clearRecord(uint256 r) internal {
         MRecord storage rec = recs[r];
         rec.state = ACTIVE;
-        rec.own = false;
         rec.owner = address(0);
         rec.doc = bytes32(0);
         rec.recorded = 0;
+        rec.share = 0;
     }
 
     // ------------------------------------------------------------------------------------------ the steps
@@ -166,21 +180,60 @@ contract ASFLifecycleModelTest is ASFBase {
         uint256 r = (rnd >> 8) % 2;
         uint8 set = uint8((rnd >> 16) % 31) + 1;
         bytes32 doc = (rnd >> 24) % 3 == 0 ? bytes32(0) : keccak256(abi.encode("doc", rnd));
-        if (op < 2) userSuspend(r, set, doc);
+        if (op < 2) suspensionStep(true, 0, r, set, doc);
         else if (op < 4) userResume(r);
         else if (op == 4) {
             if ((rnd >> 40) % 6 == 0) userTerminate(r);
             else userResume(r);
-        } else if (op < 8) interSuspend(0, r, set, doc);
-        else if (op < 11) interSuspend(1, r, set, doc);
+        } else if (op < 8) suspensionStep(false, 0, r, set, doc);
+        else if (op < 11) suspensionStep(false, 1, r, set, doc);
         else if (op < 12) interResume(0, r);
         else if (op < 13) interResume(1, r);
         else if (op < 15) interLift(0);
         else interLift(1);
     }
 
+    /// A suspension by the adopter or an intervener, with the no-narrowing property checked on the registry.
+    function suspensionStep(bool byAdopter, uint256 x, uint256 r, uint8 set, bytes32 doc) internal {
+        uint8[2] memory stood;
+        bool[5] memory failed;
+        for (uint256 q = 0; q < 2; q++) {
+            if (recs[q].state == SUSPENDED) stood[q] = standing(q);
+        }
+        failedChecks(failed);
+        if (byAdopter) userSuspend(r, set, doc);
+        else interSuspend(x, r, set, doc);
+        for (uint256 q = 0; q < 2; q++) {
+            if (recs[q].state != SUSPENDED) continue;
+            (,, uint8 got) = reg.checkBinding(ids[q], clause());
+            assertEq(got & stood[q], stood[q], "a suspension never narrows what a record is held with");
+        }
+        if (recs[0].state == SUSPENDED) {
+            (,, uint8 gotMember) = reg.checkBinding(member, clause());
+            assertEq(gotMember & stood[0], stood[0], "nor what its derived binding takes from it");
+        }
+        bool[5] memory later;
+        failedChecks(later);
+        for (uint256 k = 0; k < 5; k++) {
+            if (failed[k]) assertTrue(later[k], "a suspension never makes a check pass");
+        }
+    }
+
+    /// Which of the checks the model compares fail: each sibling for the clause naming nobody and for the clause
+    /// naming both interveners, and the derived binding.
+    function failedChecks(bool[5] memory out) internal view {
+        for (uint256 q = 0; q < 2; q++) {
+            (T.Verdict v,,) = reg.checkBinding(ids[q], clause());
+            (T.Verdict v2,,) = reg.checkBinding(ids[q], bothNamed());
+            out[2 * q] = v != T.Verdict.Satisfied;
+            out[2 * q + 1] = v2 != T.Verdict.Satisfied;
+        }
+        (T.Verdict mv,,) = reg.checkBinding(member, clause());
+        out[4] = mv != T.Verdict.Satisfied;
+    }
+
     function userSuspend(uint256 r, uint8 set, bytes32 doc) internal {
-        bool valid = recs[r].state == ACTIVE;
+        bool valid = recs[r].state != TERMINATED;
         vm.prank(user);
         bool ok;
         try reg.suspend(ids[r], set, doc, bytes32(0)) {
@@ -189,23 +242,36 @@ contract ASFLifecycleModelTest is ASFBase {
         assertEq(ok, valid, "adopter's suspension accepted as the model says");
         if (!valid) return;
         MRecord storage rec = recs[r];
-        rec.state = SUSPENDED;
-        rec.own = true;
-        rec.owner = user;
-        rec.doc = doc;
-        rec.recorded = set;
-        rec.start++;
+        if (rec.state == ACTIVE) {
+            rec.state = SUSPENDED;
+            rec.owner = user;
+            rec.doc = doc;
+            rec.recorded = set;
+            rec.start++;
+            rec.share = set;
+        } else {
+            uint8 liveSet = recordSet(r);
+            rec.share |= set;
+            rec.recorded = liveSet | set;
+            if (rec.owner == user && doc != bytes32(0)) rec.doc = doc;
+        }
     }
 
     function userResume(uint256 r) internal {
-        bool valid = recs[r].state == SUSPENDED && !held(r);
+        bool valid = recs[r].state == SUSPENDED && (!held(r) || recs[r].share != 0);
         vm.prank(user);
         bool ok;
         try reg.resume(ids[r], bytes32(0)) {
             ok = true;
         } catch {}
         assertEq(ok, valid, "adopter's resumption accepted as the model says");
-        if (valid) clearRecord(r);
+        if (!valid) return;
+        if (held(r)) {
+            recs[r].share = 0;
+            recs[r].recorded = recordSet(r);
+        } else {
+            clearRecord(r);
+        }
     }
 
     function userTerminate(uint256 r) internal {
@@ -229,7 +295,6 @@ contract ASFLifecycleModelTest is ASFBase {
         MRecord storage rec = recs[r];
         if (rec.state == ACTIVE) {
             rec.state = SUSPENDED;
-            rec.own = false;
             rec.owner = xs[x];
             rec.doc = doc;
             rec.recorded = set;
@@ -243,12 +308,12 @@ contract ASFLifecycleModelTest is ASFBase {
                 rec.recorded = liveSet | set;
                 if (rec.owner == xs[x] && doc != bytes32(0)) rec.doc = doc;
             } else {
+                // a fresh start keeps the adopter's share and drops the set the withdrawn holders left
                 rec.start++;
                 holds[r][x] = MHold(true, set, stops[x].epoch, rec.start);
-                rec.own = false;
                 rec.owner = xs[x];
                 rec.doc = doc;
-                rec.recorded = set;
+                rec.recorded = rec.share | set;
             }
         }
         recordStopInModel(x, r, set, doc);
@@ -263,7 +328,7 @@ contract ASFLifecycleModelTest is ASFBase {
         } catch {}
         assertEq(ok, valid, "intervener's resumption accepted as the model says");
         if (!valid) return;
-        if (!recs[r].own && recs[r].owner == xs[x] && live(r, x)) liftInModel(x);
+        if (recs[r].owner == xs[x] && live(r, x)) liftInModel(x);
         clearRecord(r);
     }
 
@@ -359,26 +424,29 @@ contract ASFLifecycleModelTest is ASFBase {
 
     // ------------------------------------------------------------------------------- order of the resumption
 
-    /// For a suspended record that no intervener holds, an intervener's suspension must leave the same records,
-    /// stops and results whether or not the adopter resumed the record just before.
+    /// An intervener's suspension followed by the adopter's resumption must leave the same records, stops and results
+    /// as the adopter's resumption followed by the same suspension, in every state and whichever calls revert. On a
+    /// record that no intervener holds and that carries no share of the adopter, this is the order independence of
+    /// revision 12: the suspension leaves the same record whether or not the adopter resumed first.
     function checkResumptionOrder(uint256 rnd) internal {
         uint256 r = (rnd >> 100) % 2;
-        if (recs[r].state != SUSPENDED || held(r)) return;
         uint256 x = (rnd >> 108) % 2;
         uint8 set = uint8((rnd >> 116) % 31) + 1;
         bytes32 doc = (rnd >> 124) % 3 == 0 ? bytes32(0) : keccak256(abi.encode("order", rnd));
         uint256 snap = vm.snapshotState();
         vm.prank(xs[x]);
         reg.suspend(ids[r], set, doc, bytes32(0));
+        vm.prank(user);
+        try reg.resume(ids[r], bytes32(0)) {} catch {}
         bytes32 a = observe();
         vm.revertToState(snap);
         vm.prank(user);
-        reg.resume(ids[r], bytes32(0));
+        try reg.resume(ids[r], bytes32(0)) {} catch {}
         vm.prank(xs[x]);
         reg.suspend(ids[r], set, doc, bytes32(0));
         bytes32 b = observe();
         vm.revertToState(snap);
-        assertEq(a, b, "the order of the adopter's resumption does not change the outcome");
+        assertEq(a, b, "the adopter's resumption and an intervener's suspension end alike in either order");
     }
 
     function observe() internal view returns (bytes32) {

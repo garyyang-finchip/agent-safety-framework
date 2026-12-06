@@ -316,8 +316,9 @@ contract ASFBindingLifecycleTest is ASFBase {
         vm.expectRevert(ASFErrors.InvalidState.selector);
         reg.resume(id, bytes32(0)); // not suspended
         reg.suspend(id, T.RESTRICT_SHRINK, bytes32(0), bytes32(0));
-        vm.expectRevert(ASFErrors.InvalidState.selector);
-        reg.suspend(id, T.RESTRICT_SHRINK, bytes32(0), bytes32(0)); // already suspended
+        // a suspension of a suspended record is not an invalid transition: the adopter's adds to its share (N88)
+        reg.suspend(id, T.RESTRICT_NO_NEW_RISK, bytes32(0), bytes32(0));
+        assertEq(reg.bindingOf(id).restrictions, T.RESTRICT_SHRINK | T.RESTRICT_NO_NEW_RISK);
         reg.terminate(id, bytes32(0));
         vm.expectRevert(ASFErrors.InvalidState.selector);
         reg.suspend(id, T.RESTRICT_SHRINK, bytes32(0), bytes32(0));
@@ -620,7 +621,7 @@ contract ASFBindingLifecycleTest is ASFBase {
         reg.suspend(id, T.RESTRICT_DERISK_ONLY, keccak256("own"), keccak256("maintenance"));
         assertEq(reg.bindingOf(id).suspendedBy, user);
         // the guardian escalates in one call: its suspension starts the record afresh, the record becomes the
-        // guardian's, and the stop is recorded
+        // guardian's with the adopter's set kept as the adopter's share, and the stop is recorded
         vm.prank(guardian);
         vm.expectEmit(true, true, true, true);
         emit IASFBindingRegistry.StopRecorded(
@@ -628,29 +629,39 @@ contract ASFBindingLifecycleTest is ASFBase {
         );
         vm.expectEmit(true, true, true, true);
         emit IASFBindingRegistry.BindingStateChanged(
-            id, T.BindingState.Suspended, T.BindingState.Suspended, T.RESTRICT_FULL_STOP, keccak256("stop"), guardian, keccak256("alert")
+            id,
+            T.BindingState.Suspended,
+            T.BindingState.Suspended,
+            T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP,
+            keccak256("stop"),
+            guardian,
+            keccak256("alert")
         );
         reg.suspend(id, T.RESTRICT_FULL_STOP, keccak256("stop"), keccak256("alert"));
         T.Binding memory b = reg.bindingOf(id);
         assertEq(uint8(b.state), uint8(T.BindingState.Suspended));
-        assertEq(b.restrictions, T.RESTRICT_FULL_STOP, "the record starts from the guardian's set");
+        assertEq(b.restrictions, T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP, "the guardian's set joins the adopter's share");
         assertEq(b.responseRef, keccak256("stop"), "the guardian's document replaces the adopter's");
         assertEq(b.suspendedBy, guardian, "the record is now the guardian's");
         T.Stop memory stop = reg.stopOf(user, subjectAgent, address(specs), specId, guardian);
         assertEq(stop.restrictions, T.RESTRICT_FULL_STOP);
         assertEq(stop.bindingId, id);
-        // the adopter can no longer lift what it started; the suspend-only guardian cannot resume either, as before,
-        // and the adopter keeps the right to terminate
+        // the adopter cannot lift the guardian's suspension: its resumption withdraws its own share, the record stays
+        // at the guardian's set, and with nothing left to withdraw it reverts; the suspend-only guardian cannot resume
+        // either, as before, and the adopter keeps the right to terminate
+        vm.prank(user);
+        vm.expectEmit(true, true, true, true);
+        emit IASFBindingRegistry.BindingStateChanged(
+            id, T.BindingState.Suspended, T.BindingState.Suspended, T.RESTRICT_FULL_STOP, keccak256("stop"), user, keccak256("own over")
+        );
+        reg.resume(id, keccak256("own over"));
+        assertEq(uint8(reg.bindingOf(id).state), uint8(T.BindingState.Suspended));
         vm.prank(user);
         vm.expectRevert(ASFErrors.NotAuthorized.selector);
         reg.resume(id, bytes32(0));
         vm.prank(guardian);
         vm.expectRevert(ASFErrors.NotAuthorized.selector);
         reg.resume(id, bytes32(0));
-        // the adopter's own re-suspension stays an invalid transition, on its own record and on the guardian's
-        vm.prank(user);
-        vm.expectRevert(ASFErrors.InvalidState.selector);
-        reg.suspend(id, T.RESTRICT_NO_NEW_RISK, bytes32(0), keccak256("again"));
         // the guardian may widen further; a document is kept when none is supplied
         vm.prank(guardian);
         reg.suspend(id, T.RESTRICT_NO_NEW_RISK, bytes32(0), keccak256("more"));
@@ -684,9 +695,6 @@ contract ASFBindingLifecycleTest is ASFBase {
         vm.prank(guardian);
         reg.suspend(id2, T.RESTRICT_FULL_STOP, keccak256("stop-2"), keccak256("alert"));
         assertEq(reg.bindingOf(id2).suspendedBy, guardian);
-        vm.prank(user);
-        vm.expectRevert(ASFErrors.NotAuthorized.selector);
-        reg.resume(id2, bytes32(0));
         vm.prank(guardian);
         reg.resume(id2, keccak256("over"));
         assertEq(uint8(reg.bindingOf(id2).state), uint8(T.BindingState.Active));
@@ -750,11 +758,13 @@ contract ASFBindingLifecycleTest is ASFBase {
         vm.prank(user);
         reg.suspend(id, T.RESTRICT_DERISK_ONLY, keccak256("own: unwinding allowed"), keccak256("maintenance"));
         // the guardian's urgent full stop supplies no document yet: the record starts afresh as the guardian's and
-        // carries no document; the adopter's document, which allowed unwinding, no longer describes the record
+        // carries no document; the adopter's set stays as its share, but the adopter's document, which allowed
+        // unwinding, no longer describes the record
+        uint8 urgent = T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP;
         vm.prank(guardian);
         vm.expectEmit(true, true, true, true);
         emit IASFBindingRegistry.BindingStateChanged(
-            id, T.BindingState.Suspended, T.BindingState.Suspended, T.RESTRICT_FULL_STOP, bytes32(0), guardian, keccak256("urgent")
+            id, T.BindingState.Suspended, T.BindingState.Suspended, urgent, bytes32(0), guardian, keccak256("urgent")
         );
         reg.suspend(id, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("urgent"));
         T.Binding memory b = reg.bindingOf(id);
@@ -772,7 +782,7 @@ contract ASFBindingLifecycleTest is ASFBase {
             id,
             T.BindingState.Suspended,
             T.BindingState.Suspended,
-            T.RESTRICT_FULL_STOP | T.RESTRICT_NO_NEW_RISK | T.RESTRICT_ESSENTIAL_ONLY,
+            urgent | T.RESTRICT_NO_NEW_RISK | T.RESTRICT_ESSENTIAL_ONLY,
             keccak256("guardian: everything stops"),
             rando,
             keccak256("extra")
@@ -781,7 +791,7 @@ contract ASFBindingLifecycleTest is ASFBase {
         b = reg.bindingOf(id);
         assertEq(b.suspendedBy, guardian, "the record stays the guardian's");
         assertEq(b.responseRef, keccak256("guardian: everything stops"), "and keeps the guardian's document");
-        assertEq(b.restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_NO_NEW_RISK | T.RESTRICT_ESSENTIAL_ONLY);
+        assertEq(b.restrictions, urgent | T.RESTRICT_NO_NEW_RISK | T.RESTRICT_ESSENTIAL_ONLY);
         assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, guardian).responseRef, keccak256("guardian: everything stops"));
         assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, rando).responseRef, keccak256("extra: repayments may continue"));
         // the extra intervener can churn its own stop's document, never the record's
@@ -789,6 +799,12 @@ contract ASFBindingLifecycleTest is ASFBase {
         reg.suspend(id, T.RESTRICT_ESSENTIAL_ONLY, keccak256("extra: again"), keccak256("extra 2"));
         assertEq(reg.bindingOf(id).responseRef, keccak256("guardian: everything stops"));
         assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, rando).responseRef, keccak256("extra: again"));
+        // nor can the adopter: its suspension of the guardian's record adds to its share and leaves the document
+        vm.prank(user);
+        reg.suspend(id, T.RESTRICT_SHRINK, keccak256("own: shrink as well"), keccak256("own more"));
+        b = reg.bindingOf(id);
+        assertEq(b.responseRef, keccak256("guardian: everything stops"));
+        assertEq(b.restrictions, urgent | T.RESTRICT_NO_NEW_RISK | T.RESTRICT_ESSENTIAL_ONLY | T.RESTRICT_SHRINK);
     }
 
     function test_N74_termination_does_not_block_an_interveners_stop() public {
@@ -940,22 +956,24 @@ contract ASFBindingLifecycleTest is ASFBase {
     }
 
     function test_N77_the_adopters_own_suspension_taken_over_by_an_intervener_returns_when_its_stop_is_lifted() public {
-        // the N70 sequence: the adopter suspends itself, the suspend-only guardian widens and the record is the guardian's
+        // the N70 sequence: the adopter suspends itself, the suspend-only guardian widens and the record is the
+        // guardian's, with the adopter's set kept as its share
         bytes32 id = adoptAs(user, withGuardian(input(keccak256("b")), T.RIGHT_SUSPEND));
         vm.prank(user);
         reg.suspend(id, T.RESTRICT_DERISK_ONLY, keccak256("own"), keccak256("maintenance"));
         vm.prank(guardian);
         reg.suspend(id, T.RESTRICT_FULL_STOP, keccak256("stop"), keccak256("alert"));
         assertEq(reg.bindingOf(id).suspendedBy, guardian);
-        vm.prank(user);
-        vm.expectRevert(ASFErrors.NotAuthorized.selector);
-        reg.resume(id, bytes32(0));
-        // once the guardian lifts its stop the adopter may resume; its own re-suspension of a Suspended record stays invalid
+        // once the guardian lifts its stop the record is released, still suspended at the adopter's share and the set
+        // the guardian left; the adopter may add to its share, and it resumes the record
         vm.prank(guardian);
         reg.liftStop(user, subjectAgent, address(specs), specId, guardian, keccak256("closed"));
+        (,, uint8 set) = reg.checkBinding(id, clause());
+        assertEq(set, T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP);
         vm.prank(user);
-        vm.expectRevert(ASFErrors.InvalidState.selector);
-        reg.suspend(id, T.RESTRICT_NO_NEW_RISK, bytes32(0), bytes32(0));
+        reg.suspend(id, T.RESTRICT_NO_NEW_RISK, bytes32(0), keccak256("own more"));
+        (,, set) = reg.checkBinding(id, clause());
+        assertEq(set, T.RESTRICT_DERISK_ONLY | T.RESTRICT_FULL_STOP | T.RESTRICT_NO_NEW_RISK);
         vm.prank(user);
         reg.resume(id, keccak256("over"));
         assertEq(uint8(reg.bindingOf(id).state), uint8(T.BindingState.Active));
@@ -1150,9 +1168,11 @@ contract ASFBindingLifecycleTest is ASFBase {
         vm.expectRevert(ASFErrors.NotAuthorized.selector);
         reg.resume(b4, bytes32(0));
     }
-    function test_N83_the_adopters_own_suspension_starts_afresh_when_an_intervener_suspends_it() public {
-        // revision 12 widened the adopter's own suspension by union: the adopter's set stayed on that record and on
-        // the bindings derived from it, the adopter could no longer resume it, and a sibling escaped it all the same
+    function test_N83_the_adopters_own_suspension_stays_its_share_when_an_intervener_suspends_it() public {
+        // revision 12 widened the adopter's own suspension by union but kept it out of the adopter's reach; revision 13
+        // started the record afresh from the intervener's set, so a suspend-only intervener could narrow the adopter's
+        // stop. The adopter's own suspension is now its share: an intervener's suspension keeps it, and the adopter
+        // withdraws it when it chooses
         bytes32 b = adoptAs(user, withGuardian(input(keccak256("own")), T.RIGHT_SUSPEND));
         bytes32 member;
         {
@@ -1162,57 +1182,62 @@ contract ASFBindingLifecycleTest is ASFBase {
             member = adoptAs(agent, m);
         }
         bytes32 sibling = adoptAs(user, withGuardian(input(keccak256("sibling")), T.RIGHT_SUSPEND));
+        T.Clause memory named = clause();
+        named.interveners = new T.Intervener[](1);
+        named.interveners[0] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND});
         vm.prank(user);
         reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("own"), keccak256("own"));
         uint256 own = vm.snapshotState();
 
-        // order A: the guardian's de-risk-only suspension lands on the adopter's own full stop
+        // order A: the guardian's de-risk-only suspension lands on the adopter's own full stop. The record becomes the
+        // guardian's and keeps the adopter's full stop, and so does the derived binding; a sibling the adopter
+        // presents instead carries only the guardian's stop, which is the adopter's own choice
         vm.prank(guardian);
         reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
-        bytes32 recordA;
         {
             T.Binding memory a = reg.bindingOf(b);
             assertEq(a.suspendedBy, guardian);
-            assertEq(a.restrictions, T.RESTRICT_DERISK_ONLY, "the record starts from the guardian's set");
+            assertEq(a.restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY, "the adopter's share stays");
             assertEq(a.responseRef, keccak256("guardian"));
-            recordA = keccak256(abi.encode(a));
-        }
-        {
-            T.Clause memory named = clause();
-            named.interveners = new T.Intervener[](1);
-            named.interveners[0] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND});
             (,, uint8 setRecord) = reg.checkBinding(b, named);
             (, T.Reason rSibling, uint8 setSibling) = reg.checkBinding(sibling, named);
+            assertEq(setRecord, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
             assertReason(rSibling, T.Reason.StoppedByIntervener);
-            assertEq(setRecord, T.RESTRICT_DERISK_ONLY);
-            assertEq(setSibling, setRecord, "the record and a sibling report the same set");
+            assertEq(setSibling, T.RESTRICT_DERISK_ONLY, "a sibling is not touched by the adopter's share");
+            (, T.Reason rMember, uint8 setMember) = reg.checkBinding(member, clause());
+            assertReason(rMember, T.Reason.ParentNotSatisfied);
+            assertEq(setMember, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY, "the derived binding keeps the adopter's full stop");
         }
-        (, T.Reason rMember, uint8 setMember) = reg.checkBinding(member, clause());
-        assertReason(rMember, T.Reason.ParentNotSatisfied);
-        assertEq(setMember, T.RESTRICT_DERISK_ONLY, "the derived binding takes the guardian's set");
+        // the adopter withdraws its share: the record stays the guardian's at de-risk only, like the sibling, and a
+        // second resumption has nothing left to withdraw
+        vm.prank(user);
+        reg.resume(b, keccak256("own over"));
+        bytes32 recordA = keccak256(abi.encode(reg.bindingOf(b)));
+        (,, uint8 setMemberA) = reg.checkBinding(member, clause());
+        assertEq(setMemberA, T.RESTRICT_DERISK_ONLY);
         vm.prank(user);
         vm.expectRevert(ASFErrors.NotAuthorized.selector);
         reg.resume(b, bytes32(0));
 
-        // order B: the adopter resumes first; the same suspension leaves the same record
+        // order B: the adopter resumes before the same suspension lands; both orders end in the same record
         vm.revertToState(own);
         vm.prank(user);
-        reg.resume(b, bytes32(0));
+        reg.resume(b, keccak256("own over"));
         vm.prank(guardian);
         reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
         assertEq(keccak256(abi.encode(reg.bindingOf(b))), recordA, "same record in both orders");
         {
             (,, uint8 setMemberB) = reg.checkBinding(member, clause());
-            assertEq(setMemberB, setMember);
+            assertEq(setMemberB, setMemberA);
         }
 
-        // the adopter's lasting full stop is termination: the derived binding then has no path at all
+        // the adopter puts its full stop back on the record the guardian holds, and the derived binding takes it
         vm.prank(user);
-        reg.terminate(b, keccak256("stopped"));
-        (T.Verdict vT, T.Reason rT, uint8 sT) = reg.checkBinding(member, clause());
-        assertVerdict(vT, T.Verdict.NotSatisfied);
-        assertReason(rT, T.Reason.ParentNotSatisfied);
-        assertEq(sT, 0);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("own again"));
+        (T.Verdict vM, T.Reason rM, uint8 sM) = reg.checkBinding(member, clause());
+        assertVerdict(vM, T.Verdict.NotSatisfied);
+        assertReason(rM, T.Reason.ParentNotSatisfied);
+        assertEq(sM, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
     }
 
     function test_N84_every_intervener_whose_suspension_is_on_a_record_holds_it() public {
@@ -1271,5 +1296,83 @@ contract ASFBindingLifecycleTest is ASFBase {
         reg.resume(root, keccak256("reopened"));
         (v,,) = reg.checkBinding(member, clause());
         assertVerdict(v, T.Verdict.Satisfied);
+    }
+
+    function test_N88_the_adopters_share_is_the_adopters_to_add_to_and_to_withdraw() public {
+        // before revision 14 the adopter could not suspend a record that was not Active, so it could not tighten its
+        // own binding once an intervener had suspended it, and its resumption of a record an intervener held reverted
+        T.Intervener[] memory two = new T.Intervener[](2);
+        two[0] = T.Intervener({account: rando, rights: T.RIGHT_SUSPEND});
+        two[1] = T.Intervener({account: guardian, rights: T.RIGHT_SUSPEND | T.RIGHT_RESUME});
+        T.BindingInput memory i = input(keccak256("b"));
+        i.interveners = two;
+        bytes32 id = adoptAs(user, i);
+        // the suspend-only intervener suspends first with a mild set; the adopter adds a full stop of its own to the
+        // record that intervener holds, which stays the intervener's, with the intervener's document
+        vm.prank(rando);
+        reg.suspend(id, T.RESTRICT_NO_NEW_RISK, keccak256("mild"), keccak256("first"));
+        vm.prank(user);
+        vm.expectEmit(true, true, true, true);
+        emit IASFBindingRegistry.BindingStateChanged(
+            id,
+            T.BindingState.Suspended,
+            T.BindingState.Suspended,
+            T.RESTRICT_NO_NEW_RISK | T.RESTRICT_FULL_STOP,
+            keccak256("mild"),
+            user,
+            keccak256("tighten")
+        );
+        reg.suspend(id, T.RESTRICT_FULL_STOP, keccak256("own"), keccak256("tighten"));
+        T.Binding memory b = reg.bindingOf(id);
+        assertEq(b.suspendedBy, rando);
+        assertEq(b.responseRef, keccak256("mild"), "the record keeps its owner's document");
+        assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, user).bindingId, bytes32(0), "the adopter records no stop");
+        // the intervener withdraws: the released record keeps the adopter's share and the set the intervener left
+        vm.prank(rando);
+        reg.liftStop(user, subjectAgent, address(specs), specId, rando, keccak256("withdrawn"));
+        (,, uint8 set) = reg.checkBinding(id, clause());
+        assertEq(set, T.RESTRICT_NO_NEW_RISK | T.RESTRICT_FULL_STOP);
+        // the guardian's suspension starts the record afresh: the withdrawn set goes and the adopter's share stays
+        vm.prank(guardian);
+        reg.suspend(id, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("derisk"));
+        b = reg.bindingOf(id);
+        assertEq(b.suspendedBy, guardian);
+        assertEq(b.restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
+        // the adopter withdraws its share while the guardian holds the record: the guardian's set and stop remain, and
+        // a second resumption has nothing left to withdraw
+        vm.prank(user);
+        reg.resume(id, keccak256("own over"));
+        b = reg.bindingOf(id);
+        assertEq(uint8(b.state), uint8(T.BindingState.Suspended));
+        assertEq(b.restrictions, T.RESTRICT_DERISK_ONLY);
+        assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, guardian).restrictions, T.RESTRICT_DERISK_ONLY);
+        vm.prank(user);
+        vm.expectRevert(ASFErrors.NotAuthorized.selector);
+        reg.resume(id, bytes32(0));
+        // the adopter adds to its share again; a holder of the resume right reopens the whole record, the adopter's
+        // share with it, as it may reopen a record that carries only the adopter's own suspension
+        vm.prank(user);
+        reg.suspend(id, T.RESTRICT_SHRINK, bytes32(0), keccak256("again"));
+        vm.prank(guardian);
+        reg.resume(id, keccak256("reopened"));
+        assertEq(uint8(reg.bindingOf(id).state), uint8(T.BindingState.Active));
+        (T.Verdict v,,) = reg.checkBinding(id, clause());
+        assertVerdict(v, T.Verdict.Satisfied);
+        // on its own record, a further suspension by the adopter adds to its share and replaces the record's document
+        // when it supplies one; termination keeps the record as it was, and the adopter cannot suspend it any more
+        vm.startPrank(user);
+        reg.suspend(id, T.RESTRICT_SHRINK, keccak256("own-1"), bytes32(0));
+        reg.suspend(id, T.RESTRICT_ESSENTIAL_ONLY, bytes32(0), bytes32(0));
+        assertEq(reg.bindingOf(id).responseRef, keccak256("own-1"));
+        reg.suspend(id, T.RESTRICT_NO_NEW_RISK, keccak256("own-2"), bytes32(0));
+        b = reg.bindingOf(id);
+        assertEq(b.suspendedBy, user);
+        assertEq(b.restrictions, T.RESTRICT_SHRINK | T.RESTRICT_ESSENTIAL_ONLY | T.RESTRICT_NO_NEW_RISK);
+        assertEq(b.responseRef, keccak256("own-2"));
+        reg.terminate(id, keccak256("ended"));
+        vm.expectRevert(ASFErrors.InvalidState.selector);
+        reg.suspend(id, T.RESTRICT_FULL_STOP, bytes32(0), bytes32(0));
+        vm.stopPrank();
+        assertEq(reg.bindingOf(id).restrictions, T.RESTRICT_SHRINK | T.RESTRICT_ESSENTIAL_ONLY | T.RESTRICT_NO_NEW_RISK);
     }
 }
