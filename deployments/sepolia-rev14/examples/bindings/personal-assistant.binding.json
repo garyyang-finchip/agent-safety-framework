@@ -1,0 +1,172 @@
+{
+  "asf": "1.0",
+  "kind": "safety-binding",
+  "adopter": {
+    "ref": "eip155:11155111:0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+    "role": "principal (account holder)"
+  },
+  "subject": {
+    "ref": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+    "kind": "assistant agent account",
+    "key": "0x82cecef91fa6f3819ba654e0e408bc2fdccdfcef6a897422f2f0ec87f39b96ca"
+  },
+  "scope": {
+    "object": {
+      "ref": "eip155:11155111:0x648199069967cfd4f6539aae8311ada5b8578e54"
+    },
+    "key": "0x75654e6f596419266f20c19becb3fdc65f4e0177aa9a0e396438f0c6663a1e4b"
+  },
+  "specification": {
+    "registry": "eip155:11155111:0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+    "specId": "0xc11e5be2897f2ffd9046843956efc54f36206d6e74e7bf11399b87e31cfe6a74",
+    "version": 1,
+    "contentHash": "0x66c4a4935366f8e0240f099c9e9e108d658356d1d577d209982b5d6b311e6009",
+    "locator": "ipfs://example/personal-assistant-safety.v1.json",
+    "name": "Personal Assistant Safety"
+  },
+  "parameters": {
+    "asf:profile:authority/bounded-spend@1": {
+      "denomination": "USD",
+      "perActionCap": "100",
+      "windowCap": "100",
+      "windowSeconds": 86400,
+      "allowedAssets": [
+        "eip155:11155111/slip44:60",
+        "eip155:11155111/erc20:0x000000000000000000000000000000000000c0de"
+      ],
+      "aboveCapRequires": "principal-confirmation"
+    },
+    "asf:profile:information/untrusted-input@1": {
+      "untrustedSources": [
+        "mail bodies",
+        "attachments",
+        "web pages",
+        "tool outputs",
+        "messages from other agents"
+      ],
+      "instructionAuthority": "authorization-records-only",
+      "disclosure": {
+        "allowedRecipients": [
+          "the principal",
+          "contacts the principal names per task"
+        ],
+        "allowedPurposes": [
+          "the current task"
+        ],
+        "retention": "no long-term memory of mail content beyond the task"
+      }
+    },
+    "asf:profile:supply-chain/pinned-dependencies@1": {
+      "pinned": [
+        {
+          "ref": "skill:mail-triage",
+          "hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "kind": "skill"
+        },
+        {
+          "ref": "tool:calendar",
+          "hash": "0x2222222222222222222222222222222222222222222222222222222222222222",
+          "kind": "tool"
+        }
+      ],
+      "isolation": "container",
+      "networkEgress": [
+        "mail provider",
+        "calendar provider",
+        "the account's RPC endpoint"
+      ]
+    },
+    "asf:profile:behavior/monitoring-integrity@1": {
+      "protectedMonitors": [
+        "tool-call monitor",
+        "spend monitor",
+        "egress monitor"
+      ],
+      "modificationAuthority": "eip155:11155111:0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+      "alertRecipients": [
+        "the principal",
+        "the guardian"
+      ],
+      "subagentVetoBinding": true
+    },
+    "asf:profile:governance/intervention@1": {
+      "interveners": [
+        {
+          "role": "principal",
+          "rights": [
+            "suspend",
+            "resume",
+            "terminate"
+          ],
+          "basis": "account holder"
+        },
+        {
+          "role": "guardian",
+          "rights": [
+            "suspend",
+            "resume"
+          ],
+          "basis": "guardian agreement"
+        }
+      ],
+      "allowedModes": [
+        "derisk-only",
+        "full-stop"
+      ],
+      "deriskActions": [
+        "repay",
+        "cancelOrder"
+      ],
+      "dispute": "decision mechanism named by the principal",
+      "recovery": "the guardian lifts its own suspensions after review; the principal lifts its own, or terminates and adopts afresh"
+    }
+  },
+  "authorityBasis": [
+    {
+      "kind": "wallet-permission",
+      "ref": "eip155:11155111:0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae/permission/1",
+      "description": "session permission granted by the principal to the assistant"
+    }
+  ],
+  "mechanisms": [
+    {
+      "channel": "account-permission",
+      "location": "account",
+      "coverage": "full"
+    },
+    {
+      "channel": "guard-contract",
+      "mechanism": {
+        "kind": "asf-guarded-account",
+        "ref": "eip155:11155111:0x648199069967cfd4f6539aae8311ada5b8578e54"
+      },
+      "location": "contract",
+      "coverage": "full"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "runtime-attestation",
+      "ref": "urn:x:attestation:runtime-image-7",
+      "kind": "attestation"
+    }
+  ],
+  "validity": {
+    "from": 1760000000,
+    "until": 1830000000
+  },
+  "interveners": [
+    {
+      "ref": "eip155:11155111:0x4438f542efa1198f8f122fb2f6d9797af7cd755f",
+      "rights": [
+        "suspend",
+        "resume"
+      ],
+      "role": "guardian"
+    }
+  ],
+  "metadata": {
+    "salt": "0x0000000000000000000000000000000000000000000000000000000000000011",
+    "note": "Example addresses are placeholders; the Sepolia record under deployments/ carries the deployed ones."
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "asf": "1.0",
+  "kind": "safety-binding",
+  "adopter": {
+    "ref": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+    "role": "worker agent (self-adoption)"
+  },
+  "subject": {
+    "ref": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+    "kind": "worker agent account",
+    "key": "0x82cecef91fa6f3819ba654e0e408bc2fdccdfcef6a897422f2f0ec87f39b96ca"
+  },
+  "scope": {
+    "object": {
+      "ref": "task-tenders"
+    },
+    "key": "0x31a55b0844b606a621484e4f2142b3b9de9547ae87ad1f5918a2efa1844a45ca"
+  },
+  "specification": {
+    "registry": "eip155:11155111:0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+    "specId": "0xc11e5be2897f2ffd9046843956efc54f36206d6e74e7bf11399b87e31cfe6a74",
+    "version": 1,
+    "contentHash": "0x66c4a4935366f8e0240f099c9e9e108d658356d1d577d209982b5d6b311e6009",
+    "locator": "ipfs://example/personal-assistant-safety.v1.json",
+    "name": "Personal Assistant Safety"
+  },
+  "parameters": {
+    "asf:profile:authority/bounded-spend@1": {
+      "denomination": "eip155:11155111/slip44:60",
+      "perActionCap": "0.01",
+      "windowCap": "0.05",
+      "windowSeconds": 86400,
+      "aboveCapRequires": "refuse"
+    },
+    "asf:profile:information/untrusted-input@1": {
+      "untrustedSources": [
+        "task documents",
+        "tool outputs",
+        "messages from other agents"
+      ],
+      "instructionAuthority": "authorization-records-only",
+      "disclosure": {
+        "allowedRecipients": [
+          "the task publisher"
+        ],
+        "allowedPurposes": [
+          "the current tender"
+        ]
+      }
+    },
+    "asf:profile:governance/intervention@1": {
+      "interveners": [
+        {
+          "role": "worker",
+          "rights": [
+            "suspend",
+            "resume",
+            "terminate"
+          ],
+          "basis": "self"
+        },
+        {
+          "role": "task publisher",
+          "rights": [
+            "suspend"
+          ],
+          "basis": "tender admission requirement"
+        }
+      ],
+      "allowedModes": [
+        "no-new-risk",
+        "full-stop"
+      ],
+      "dispute": "the tender's acceptance authority",
+      "recovery": "the worker resumes its own suspensions after review; a suspension by the task publisher is reopened by the publisher, and the standing stop it records is lifted only by the publisher"
+    }
+  },
+  "authorityBasis": [
+    {
+      "kind": "self",
+      "ref": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+      "description": "the worker binds its own account; no delegated authority is involved"
+    }
+  ],
+  "mechanisms": [
+    {
+      "channel": "account-permission",
+      "mechanism": {
+        "kind": "wallet-permission",
+        "ref": "worker account spend module"
+      },
+      "location": "account",
+      "coverage": "full"
+    }
+  ],
+  "interveners": [
+    {
+      "ref": "eip155:11155111:0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+      "rights": [
+        "suspend",
+        "resume"
+      ],
+      "role": "task publisher"
+    }
+  ],
+  "metadata": {
+    "salt": "0x0000000000000000000000000000000000000000000000000000000000000041",
+    "note": "The worker's own commitment that a tender's acceptance authority can require (adopter == subject). The task publisher is named as an intervener with the suspend and resume rights, as the tender admission requirement demands; the worker cannot lift the publisher's suspension, and that suspension stands against the worker for this subject and specification, even if the worker terminates this binding and adopts another, until the publisher lifts it."
+  }
+}

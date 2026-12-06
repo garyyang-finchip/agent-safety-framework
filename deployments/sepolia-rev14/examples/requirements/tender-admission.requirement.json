@@ -1,0 +1,39 @@
+{
+  "asf": "1.0",
+  "kind": "requirement-set",
+  "name": "Tender admission: fulfillers hold their own Personal Assistant Safety v1 binding that the task publisher may suspend",
+  "combinator": "all",
+  "clauses": [
+    {
+      "role": "fulfiller",
+      "specification": {
+        "registry": "eip155:11155111:0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+        "specId": "0xc11e5be2897f2ffd9046843956efc54f36206d6e74e7bf11399b87e31cfe6a74",
+        "name": "Personal Assistant Safety"
+      },
+      "versions": [
+        1
+      ],
+      "adopter": "self",
+      "subject": "self",
+      "scope": "any",
+      "enforcement": [
+        "account"
+      ],
+      "interveners": [
+        {
+          "ref": "eip155:11155111:0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+          "rights": [
+            "suspend",
+            "resume"
+          ],
+          "role": "task publisher"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "consumer": "ASFTaskTenderAdapter: adopter and subject are filled with the fulfiller at judgment time; the intervener requirement is kept, so that a suspension by the task publisher is not the fulfiller's own to lift and stands against the fulfiller for the subject and the specification through every binding the adapter scans and is the publisher's own to lift; the publisher holds the resume right so that it can also reopen the record it suspended",
+    "note": "specId is filled by tools/build-examples.js from the specification example"
+  }
+}

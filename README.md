@@ -2,7 +2,7 @@
 
 Reference repository of **ERC-8468, Agent Safety Framework (ASF)** (Draft): a registry model through which the safety arrangements that govern autonomous systems (agents, swarms, economic units, any referenceable system) become protocol objects with a source, a version, a scope, an attributable adoption relation and a lifecycle.
 
-Status: Draft. ERC-8468 was assigned on 2026-10-27 in [ethereum/ERCs#2113](https://github.com/ethereum/ERCs/pull/2113) (filed on 2026-10-25 under the placeholder number 9999) and merged into ethereum/ERCs as a Draft on 2026-11-25 with the text of revision 10; revision 11 was merged as an update on 2026-11-30 in [ethereum/ERCs#2249](https://github.com/ethereum/ERCs/pull/2249), revision 12 on 2026-12-02 in [ethereum/ERCs#2265](https://github.com/ethereum/ERCs/pull/2265), revision 13 on 2026-12-04 in [ethereum/ERCs#2301](https://github.com/ethereum/ERCs/pull/2301), and revision 14 on 2026-12-06 in [ethereum/ERCs#2321](https://github.com/ethereum/ERCs/pull/2321). Discussion thread: [ERC-8468: Agent Safety Framework (ASF)](https://ethereum-magicians.org/t/erc-8468-agent-safety-framework-asf/30073) on Ethereum Magicians. This repository holds revision 14 of the draft (v0.15.0). Reference implementation, schemas, vectors, worked examples and two closed-loop consumers are complete and tested; the evidence run was executed on Sepolia three times, with the revision-5, revision-7 and revision-10 contracts (36, 43 and 58 transactions), all transactions successful and all contracts verified (see below). Revisions 11 to 14 change the lifecycle (and revisions 13 and 14 the evaluation of a record's set) and are not deployed.
+Status: Draft. ERC-8468 was assigned on 2026-10-27 in [ethereum/ERCs#2113](https://github.com/ethereum/ERCs/pull/2113) (filed on 2026-10-25 under the placeholder number 9999) and merged into ethereum/ERCs as a Draft on 2026-11-25 with the text of revision 10; revision 11 was merged as an update on 2026-11-30 in [ethereum/ERCs#2249](https://github.com/ethereum/ERCs/pull/2249), revision 12 on 2026-12-02 in [ethereum/ERCs#2265](https://github.com/ethereum/ERCs/pull/2265), revision 13 on 2026-12-04 in [ethereum/ERCs#2301](https://github.com/ethereum/ERCs/pull/2301), and revision 14 on 2026-12-06 in [ethereum/ERCs#2321](https://github.com/ethereum/ERCs/pull/2321). Discussion thread: [ERC-8468: Agent Safety Framework (ASF)](https://ethereum-magicians.org/t/erc-8468-agent-safety-framework-asf/30073) on Ethereum Magicians. This repository holds revision 14 of the draft (v0.15.0). Reference implementation, schemas, vectors, worked examples and two closed-loop consumers are complete and tested; the evidence run was executed on Sepolia four times, with the revision-5, revision-7, revision-10 and revision-14 contracts (36, 43, 58 and 60 transactions), all transactions successful and all contracts verified (see below); the contracts of the fourth run are the current ones.
 
 ## What it is
 
@@ -43,11 +43,11 @@ tools/                               build-examples.js, vectors.js, validate.js,
                                      test/ (node --test)
 script/SepoliaEvidence.s.sol         evidence run (deploy, publish, adopt, guard loop, tender loop, stop loop, lifecycle, set loop)
 scripts/make-filing-package.py       builds ercs-pr-package/ for the ethereum/ERCs pull request
-deployments/                         Sepolia records of the three runs: addresses and identifiers, the transactions,
+deployments/                         Sepolia records of the four runs: addresses and identifiers, the transactions,
                                      the relinked examples (sepolia*, revision 5; sepolia-rev7*, revision 7;
-                                     sepolia-rev10*, revision 10)
+                                     sepolia-rev10*, revision 10; sepolia-rev14*, revision 14)
 docs/                                design memo, Magicians post and revision notes, test record, Sepolia runbook
-                                     and the two evidence records
+                                     and the four evidence records
 ```
 
 ## Build and test
@@ -83,9 +83,25 @@ The framework is designed to sit on top of existing and emerging agent standards
 
 ## Sepolia
 
-The evidence run (`script/SepoliaEvidence.s.sol`) has been executed on Sepolia three times, each time against the live TASK-KERNEL v3.0 `TaskToken`. The record of each run is in `deployments/` and `docs/`; the procedure in `docs/sepolia-runbook.md`. Revisions 11 to 14 change the lifecycle, and revisions 13 and 14 also the evaluation of a record's set (Section 8.1: a withdrawn suspension returns the record to its adopter, a record that no intervener holds starts afresh, every intervener whose suspension is on a record holds it, and the adopter's own suspensions are its share of the record, which no suspension narrows); they have not been deployed, and the evidence script is unchanged by them.
+The evidence run (`script/SepoliaEvidence.s.sol`) has been executed on Sepolia four times, each time against the live TASK-KERNEL v3.0 `TaskToken`. The record of each run is in `deployments/` and `docs/`; the procedure in `docs/sepolia-runbook.md`.
 
-The third run, on 2026-11-15 (blocks 12140959 to 12140990), deployed the current contracts, revision 10 (interface identifier `0xcff7f826`). Besides the phases of the second run it exercised the set loop that revision 8 added: the guarded account's clause names the guardian as a required intervener; the guardian suspends the presented binding with its de-risk-only response and widens its standing stop to a full stop through a sibling binding with a response document that names the one it supersedes; repayment through the account is refused although the presented record shows de-risk only; the principal terminates the sibling, adopts a fresh binding, suspends it itself with de-risk only and presents it, and repayment is refused again because the guardian's full stop is in the response set in force; once the guardian lifts its stop, repayment passes under the principal's own suspension and borrowing does not, until the principal resumes. 58 transactions, all successful, 0.00464 ETH in fees; every application log equals the rehearsal mirror's; `docs/sepolia-evidence-rev10.md`, `deployments/sepolia-rev10.json`, `deployments/sepolia-rev10.transactions.json`.
+The fourth run, on 2026-12-06 (blocks 12281886 to 12281911), deployed the current contracts, revision 14 (interface identifier `0xcff7f826`), with three new keys, and executed the phases of the third run unchanged: 60 transactions (the 58 of the third run and the two transfers that fund the new agent and guardian keys), all successful, 0.00503 ETH in fees. Every transaction emits the events of the corresponding transaction of the third run, every application log equals the rehearsal mirror's, and the state read back after the run equals the mirror's except for block times. Revisions 11 to 14 change the lifecycle, and revisions 13 and 14 also the evaluation of a record's set (Section 8.1: a withdrawn suspension returns the record to its adopter, a record that no intervener holds starts afresh, every intervener whose suspension is on a record holds it, and the adopter's own suspensions are its share of the record, which no suspension narrows); the cases they decide differently do not occur in the script and are covered by the test suite. `docs/sepolia-evidence-rev14.md`, `deployments/sepolia-rev14.json`, `deployments/sepolia-rev14.transactions.json`.
+
+| Contract (revision 14) | Sepolia address |
+|---|---|
+| `ASFSpecificationRegistry` | `0xF33AeF91764306036dfa7F741cA8f473E2d6493E` |
+| `ASFBindingRegistry` | `0x3CCA72B149F1Ff799aBff0c3E355C0D462162a77` |
+| `ASFEvaluation` (library linked by the binding registry) | `0x8Bb0BF2DBc522F91Ec3D148023E874691a44e886` |
+| `ASFLifecycle` (library linked by the binding registry) | `0x63C791c53d31d8B9A4CCa2ab847C28b76AD35f5f` |
+| `ASFGuardedAccount` | `0x648199069967CFD4f6539AaE8311ADA5b8578e54` |
+| `OperatorProbe` | `0x6DE8F7210D7DaD0156E7F3A8dF4D7eb00F8ddA4f` |
+| `LendingDesk` | `0xDf413e0FB291b3B23198512A2099754CefcBE7C0` |
+| `ASFTaskTenderAdapter` | `0x9Ca887246734153fA41bDf1F0D78676e004D5C8b` |
+| `TaskToken` (live TASK-KERNEL v3.0, consumed) | `0xA62059A498E40C4Ae4aF926E2B00C1Ff122bDdb7` |
+
+All eight deployed contracts are verified on Sourcify (runtime and creation match; solc 0.8.30, optimizer 200 runs, via IR). Specification identifiers: Personal Assistant Safety v1 `0xc11e5be2…6a74`, Swarm Shared Funds v1 `0x3270bf10…9301` (full values in `deployments/sepolia-rev14.json`).
+
+The third run, on 2026-11-15 (blocks 12140959 to 12140990), deployed the revision-10 contracts (interface identifier `0xcff7f826`). Besides the phases of the second run it exercised the set loop that revision 8 added: the guarded account's clause names the guardian as a required intervener; the guardian suspends the presented binding with its de-risk-only response and widens its standing stop to a full stop through a sibling binding with a response document that names the one it supersedes; repayment through the account is refused although the presented record shows de-risk only; the principal terminates the sibling, adopts a fresh binding, suspends it itself with de-risk only and presents it, and repayment is refused again because the guardian's full stop is in the response set in force; once the guardian lifts its stop, repayment passes under the principal's own suspension and borrowing does not, until the principal resumes. 58 transactions, all successful, 0.00464 ETH in fees; every application log equals the rehearsal mirror's; `docs/sepolia-evidence-rev10.md`, `deployments/sepolia-rev10.json`, `deployments/sepolia-rev10.transactions.json`. Those contracts stay deployed as they were.
 
 | Contract (revision 10) | Sepolia address |
 |---|---|

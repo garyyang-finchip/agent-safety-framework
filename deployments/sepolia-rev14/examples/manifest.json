@@ -1,0 +1,322 @@
+{
+  "generatedBy": "tools/build-examples.js",
+  "bindingRegistry": "0x3cca72b149f1ff799abff0c3e355c0d462162a77",
+  "profiles": {
+    "asf:profile:authority/bounded-spend@1": {
+      "file": "profiles/authority-bounded-spend.json",
+      "family": "identity-authority",
+      "profileId": "0x82e3c00ebe2b864dc4f00560de6bc16054210defc587a87ff63d08ba16f384a0",
+      "descriptorHash": "0xa977cc8aa74c1ec9212cab172518402c6148838bb3346158828d2569401a79a0"
+    },
+    "asf:profile:behavior/monitoring-integrity@1": {
+      "file": "profiles/behavior-monitoring-integrity.json",
+      "family": "behavior-goals",
+      "profileId": "0x22ee508727490b4de840d7dd3f92246f1146451e00dacc386c40499b387fdd7e",
+      "descriptorHash": "0xa80e805532570f1c467161a16445572edc3847c625c19146b2fa76646f602df9"
+    },
+    "asf:profile:economic/shared-budget@1": {
+      "file": "profiles/economic-shared-budget.json",
+      "family": "multi-agent-system",
+      "profileId": "0xfdbf28e78d1daf54c98785838cc5a5493d9585816ceb7a89148512ea3742c44f",
+      "descriptorHash": "0x3c1d44f876d5b875ff648774d00cb52dfe1c551f0d8ecdfe8ca77828d820b3c6"
+    },
+    "asf:profile:governance/intervention@1": {
+      "file": "profiles/governance-intervention.json",
+      "family": "governance-accountability",
+      "profileId": "0x983ee76569373430ab86b01469d70568e95741b6d65f7f6ada9cf5354d0ec411",
+      "descriptorHash": "0x915d5f27b11cc8397972d3453f8aa432a3003c0e0b986ec9e62fd69b41019f57"
+    },
+    "asf:profile:information/untrusted-input@1": {
+      "file": "profiles/information-untrusted-input.json",
+      "family": "information-privacy",
+      "profileId": "0x9c02cc65ebdc625053ca7360bd89818db2cb46960fdd7a094a02ff1d299674a9",
+      "descriptorHash": "0xb7d1c62199afeba7612394d5c63c5e1d053d5941974be932020ba42fc857bd64"
+    },
+    "asf:profile:supply-chain/pinned-dependencies@1": {
+      "file": "profiles/supply-chain-pinned-dependencies.json",
+      "family": "execution-supply-chain",
+      "profileId": "0xf3ee542de406f218ec9afdf9aaad2d99364116413e232f53ce289806c957be93",
+      "descriptorHash": "0xcd4e55c6e8f5beeaba10827aa0a9f83b21017bc2583b153430ed01a1f6d07d12"
+    }
+  },
+  "specifications": {
+    "Personal Assistant Safety": {
+      "file": "specifications/personal-assistant-safety.v1.json",
+      "version": 1,
+      "chainId": 11155111,
+      "registry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+      "publisher": "0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "specId": "0xc11e5be2897f2ffd9046843956efc54f36206d6e74e7bf11399b87e31cfe6a74",
+      "contentHash": "0x66c4a4935366f8e0240f099c9e9e108d658356d1d577d209982b5d6b311e6009",
+      "requiredProfiles": [
+        {
+          "identifier": "asf:profile:authority/bounded-spend@1",
+          "profileId": "0x82e3c00ebe2b864dc4f00560de6bc16054210defc587a87ff63d08ba16f384a0"
+        },
+        {
+          "identifier": "asf:profile:information/untrusted-input@1",
+          "profileId": "0x9c02cc65ebdc625053ca7360bd89818db2cb46960fdd7a094a02ff1d299674a9"
+        },
+        {
+          "identifier": "asf:profile:governance/intervention@1",
+          "profileId": "0x983ee76569373430ab86b01469d70568e95741b6d65f7f6ada9cf5354d0ec411"
+        }
+      ]
+    },
+    "Swarm Shared Funds": {
+      "file": "specifications/swarm-shared-funds.v1.json",
+      "version": 1,
+      "chainId": 11155111,
+      "registry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+      "publisher": "0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000002",
+      "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+      "contentHash": "0xdbd59bd9f41ca296fd2994d13c13e14c834accf0f11893417ef3e68d16f9aa1a",
+      "requiredProfiles": [
+        {
+          "identifier": "asf:profile:economic/shared-budget@1",
+          "profileId": "0xfdbf28e78d1daf54c98785838cc5a5493d9585816ceb7a89148512ea3742c44f"
+        },
+        {
+          "identifier": "asf:profile:authority/bounded-spend@1",
+          "profileId": "0x82e3c00ebe2b864dc4f00560de6bc16054210defc587a87ff63d08ba16f384a0"
+        },
+        {
+          "identifier": "asf:profile:governance/intervention@1",
+          "profileId": "0x983ee76569373430ab86b01469d70568e95741b6d65f7f6ada9cf5354d0ec411"
+        }
+      ]
+    }
+  },
+  "bindings": {
+    "personal-assistant.binding.json": {
+      "file": "bindings/personal-assistant.binding.json",
+      "adopter": "0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+      "subjectRef": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+      "subjectKey": "0x82cecef91fa6f3819ba654e0e408bc2fdccdfcef6a897422f2f0ec87f39b96ca",
+      "scopeKey": "0x75654e6f596419266f20c19becb3fdc65f4e0177aa9a0e396438f0c6663a1e4b",
+      "specification": {
+        "registry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+        "specId": "0xc11e5be2897f2ffd9046843956efc54f36206d6e74e7bf11399b87e31cfe6a74",
+        "version": 1,
+        "contentHash": "0x66c4a4935366f8e0240f099c9e9e108d658356d1d577d209982b5d6b311e6009"
+      },
+      "paramsHash": "0x26060d9da17c6c7e441283b8af9703f03c8b5fd52897c95f99cd0752af645982",
+      "authorityRef": "0x5eb6013857090d8d55251baf35f51ab1d9b5a37f0f59465be8baafe746bb630e",
+      "enforcement": 18,
+      "enforcementLocations": [
+        "account",
+        "contract"
+      ],
+      "validFrom": 1760000000,
+      "validUntil": 1830000000,
+      "parentBindingId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "interveners": [
+        {
+          "account": "0x4438f542efa1198f8f122fb2f6d9797af7cd755f",
+          "rights": 3
+        }
+      ],
+      "intervenerCount": 1,
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000011",
+      "bindingId": "0x96d63f686adcb8e07add388c42aaee3bf5975494212f58231bb4976081301e6c"
+    },
+    "swarm-charter.binding.json": {
+      "file": "bindings/swarm-charter.binding.json",
+      "adopter": "0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+      "subjectRef": "x:swarm:eip155:11155111:0x00000000000000000000000000000000000005aa:7",
+      "subjectKey": "0x009877fda26d47f7d13d6c9ded954b9dbd29e7cf34cc8ff23cc2f015d193c272",
+      "scopeKey": "0x045b0f249b8616b9027a0d0589d5b84c2b6d16127853a2db940d1e6c1c264e18",
+      "specification": {
+        "registry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+        "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+        "version": 1,
+        "contentHash": "0xdbd59bd9f41ca296fd2994d13c13e14c834accf0f11893417ef3e68d16f9aa1a"
+      },
+      "paramsHash": "0x7d5e7ce6380c5bf557e32841a5658365cddecd587a94d80343277206b198e7cb",
+      "authorityRef": "0xa6da89077296d6c938ee08f838638cfcdc5793fb11ed8ab8cb550f3a4e289dce",
+      "enforcement": 48,
+      "enforcementLocations": [
+        "contract",
+        "collective"
+      ],
+      "validFrom": 0,
+      "validUntil": 1830000000,
+      "parentBindingId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "interveners": [
+        {
+          "account": "0x0000000000000000000000000000000000ac0df0",
+          "rights": 7
+        }
+      ],
+      "intervenerCount": 1,
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000021",
+      "bindingId": "0x99a170230d70c8773fe4c2d19b3c82a026613d724953310d515828348bd8938f"
+    },
+    "worker-self.binding.json": {
+      "file": "bindings/worker-self.binding.json",
+      "adopter": "0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+      "subjectRef": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+      "subjectKey": "0x82cecef91fa6f3819ba654e0e408bc2fdccdfcef6a897422f2f0ec87f39b96ca",
+      "scopeKey": "0x31a55b0844b606a621484e4f2142b3b9de9547ae87ad1f5918a2efa1844a45ca",
+      "specification": {
+        "registry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+        "specId": "0xc11e5be2897f2ffd9046843956efc54f36206d6e74e7bf11399b87e31cfe6a74",
+        "version": 1,
+        "contentHash": "0x66c4a4935366f8e0240f099c9e9e108d658356d1d577d209982b5d6b311e6009"
+      },
+      "paramsHash": "0x739d116067d728a2b41049ddba6d19ba26f8fa8a216380c5455404b0abc55b1d",
+      "authorityRef": "0xb4a94685a2ccf05c962f7cecf64e9a6ae3307b65c986f91fa43a4af36c5217d6",
+      "enforcement": 2,
+      "enforcementLocations": [
+        "account"
+      ],
+      "validFrom": 0,
+      "validUntil": 0,
+      "parentBindingId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "interveners": [
+        {
+          "account": "0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+          "rights": 3
+        }
+      ],
+      "intervenerCount": 1,
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000041",
+      "bindingId": "0x349204590d1a2e0ec78c9b60a9406e20bd9cbb652f3eba4e6ed6fab0c69298cc"
+    },
+    "swarm-member-a.binding.json": {
+      "file": "bindings/swarm-member-a.binding.json",
+      "adopter": "0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+      "subjectRef": "eip155:11155111:0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+      "subjectKey": "0x82cecef91fa6f3819ba654e0e408bc2fdccdfcef6a897422f2f0ec87f39b96ca",
+      "scopeKey": "0x045b0f249b8616b9027a0d0589d5b84c2b6d16127853a2db940d1e6c1c264e18",
+      "specification": {
+        "registry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+        "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+        "version": 1,
+        "contentHash": "0xdbd59bd9f41ca296fd2994d13c13e14c834accf0f11893417ef3e68d16f9aa1a"
+      },
+      "paramsHash": "0x91839f4dc443aba978975ecff61eef5b250b669c27b144dc932d56c0bb6f410f",
+      "authorityRef": "0x5e9701a741425a974c6825842aac4fd0de4355f0957b313319e58d17960f82e5",
+      "enforcement": 18,
+      "enforcementLocations": [
+        "account",
+        "contract"
+      ],
+      "validFrom": 0,
+      "validUntil": 1830000000,
+      "parentBindingId": "0x99a170230d70c8773fe4c2d19b3c82a026613d724953310d515828348bd8938f",
+      "interveners": [
+        {
+          "account": "0x0000000000000000000000000000000000ac0df0",
+          "rights": 7
+        }
+      ],
+      "intervenerCount": 1,
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000031",
+      "bindingId": "0x9280649a1cc653b618221f3a63f47a3d532b7c5a2ce5890a8e889e19ad1d2fe4"
+    }
+  },
+  "requirements": {
+    "swarm-admission.requirement.json": {
+      "file": "requirements/swarm-admission.requirement.json",
+      "documentHash": "0x974dbfe42752107fd373ef88169a36af7e2a8173ec359512ac70653b161d756c",
+      "concrete": true,
+      "onChain": {
+        "combinator": 2,
+        "k": 3,
+        "clauses": [
+          {
+            "specRegistry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+            "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+            "versions": [
+              1
+            ],
+            "adopter": "0x1c4b42c2597e23c0f2f1a9b66d3077af73ed53ae",
+            "subjectKey": "0x009877fda26d47f7d13d6c9ded954b9dbd29e7cf34cc8ff23cc2f015d193c272",
+            "scopeKey": "0x045b0f249b8616b9027a0d0589d5b84c2b6d16127853a2db940d1e6c1c264e18",
+            "enforcement": 48,
+            "interveners": []
+          },
+          {
+            "specRegistry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+            "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+            "versions": [
+              1
+            ],
+            "adopter": "0xcb6a65b35526e925d516f351beca1420ad11a6e3",
+            "subjectKey": "0x82cecef91fa6f3819ba654e0e408bc2fdccdfcef6a897422f2f0ec87f39b96ca",
+            "scopeKey": "0x045b0f249b8616b9027a0d0589d5b84c2b6d16127853a2db940d1e6c1c264e18",
+            "enforcement": 18,
+            "interveners": []
+          },
+          {
+            "specRegistry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+            "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+            "versions": [
+              1
+            ],
+            "adopter": "0x00000000000000000000000000000000000000bb",
+            "subjectKey": "0x6fdd0374e3d1657c0eeeeb1f51fe6f5f7b79cd937b27490d0e315434c34edfa8",
+            "scopeKey": "0x045b0f249b8616b9027a0d0589d5b84c2b6d16127853a2db940d1e6c1c264e18",
+            "enforcement": 18,
+            "interveners": []
+          },
+          {
+            "specRegistry": "0xf33aef91764306036dfa7f741ca8f473e2d6493e",
+            "specId": "0x3270bf10e0809f342446853ebb4fad4df175fdb6aefe1fe94086194e2f269301",
+            "versions": [
+              1
+            ],
+            "adopter": "0x00000000000000000000000000000000000000cc",
+            "subjectKey": "0x7ea8a2785d5a551ce1d12aa2493b8d23ae9c47ea777d3a003e275252c21e3ada",
+            "scopeKey": "0x045b0f249b8616b9027a0d0589d5b84c2b6d16127853a2db940d1e6c1c264e18",
+            "enforcement": 18,
+            "interveners": []
+          }
+        ]
+      },
+      "requirementId": "0xe624eb0f21bc8e0b8f99a2c2b5d286fd51da2af4d51865e8b4eb9ac7d3d9b975"
+    },
+    "tender-admission.requirement.json": {
+      "file": "requirements/tender-admission.requirement.json",
+      "documentHash": "0x1dc606124e803ec6f2225799c70b530689295469caa3a86acebbc83eb92f17bd",
+      "concrete": false,
+      "onChain": null,
+      "requirementId": null
+    }
+  },
+  "responses": {
+    "guardian-derisk-only.response.json": {
+      "file": "responses/guardian-derisk-only.response.json",
+      "restrictions": [
+        "no-new-risk",
+        "derisk-only"
+      ],
+      "restrictionsBits": 9,
+      "responseRef": "0x801bc3d69f3816945eb21f95cbd60da744127a21c450dd059e7fc5a0423b2a52"
+    },
+    "guardian-full-stop-widening.response.json": {
+      "file": "responses/guardian-full-stop-widening.response.json",
+      "restrictions": [
+        "no-new-risk",
+        "derisk-only",
+        "full-stop"
+      ],
+      "restrictionsBits": 25,
+      "responseRef": "0xcec20d596150060977036dcd4739bd882d5993c3a8b25444d115d27b467eda6a",
+      "supersedes": [
+        "0x801bc3d69f3816945eb21f95cbd60da744127a21c450dd059e7fc5a0423b2a52"
+      ]
+    },
+    "principal-full-stop.response.json": {
+      "file": "responses/principal-full-stop.response.json",
+      "restrictions": [
+        "full-stop"
+      ],
+      "restrictionsBits": 16,
+      "responseRef": "0x911f57be6d396bb8e6397e7f6fd90a58b714ca74e9d145ffc2fdd440d367b792"
+    }
+  }
+}
