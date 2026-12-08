@@ -664,4 +664,70 @@ contract ASFGuardedAccountTest is ASFBase {
         assertFalse(canRepay(gacct));
         assertEq(desk.debt(address(gacct)), 99);
     }
+
+    function test_N89_an_intervener_ends_only_its_own_response_with_liftStop_and_its_resume_reopens() public {
+        // the intervener whose suspension started a record lifts its stop through liftStop or by resuming the record
+        // (Section 8.5), and with the adopter's share the two do not end alike: liftStop leaves the principal's full
+        // stop against a leaked operator key on the record, while a resume also reopens the record, the share included
+        T.Clause memory c = clauseFor(user, subjectAgent, bytes32(0), 1);
+        c.enforcement = T.ENFORCED_ACCOUNT;
+        ASFGuardedAccount gacct = new ASFGuardedAccount(reg, user, agent, one(c));
+        T.BindingInput memory i = input(keccak256("wallet-l"));
+        i.enforcement = T.ENFORCED_ACCOUNT;
+        i = withGuardian(i, T.RIGHT_SUSPEND | T.RIGHT_RESUME);
+        bytes32 b = adoptAs(user, i);
+        vm.startPrank(user);
+        gacct.presentBindings(ids1(b));
+        gacct.setDeriskAllowed(address(desk), LendingDesk.repay.selector, true);
+        vm.stopPrank();
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (100)));
+        vm.prank(user);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, keccak256("own: operator key leaked"), keccak256("leak"));
+
+        // the guardian adds de-risk only: the record starts afresh as the guardian's, held by it, with the principal's
+        // full stop kept as the principal's share
+        vm.prank(guardian);
+        reg.suspend(b, T.RESTRICT_DERISK_ONLY, keccak256("guardian"), keccak256("de-risk"));
+        assertEq(reg.bindingOf(b).suspendedBy, guardian);
+        assertEq(reg.bindingOf(b).restrictions, T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
+        assertFalse(canRepay(gacct));
+        uint256 held = vm.snapshotState();
+
+        // liftStop ends only the guardian's response: the released record keeps the principal's share and the set the
+        // guardian left, nothing goes through, and the account reopens only when the principal resumes the record
+        vm.prank(guardian);
+        reg.liftStop(user, subjectAgent, address(specs), specId, guardian, keccak256("own response ended"));
+        assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, guardian).bindingId, bytes32(0));
+        assertEq(uint8(reg.bindingOf(b).state), uint8(T.BindingState.Suspended));
+        (T.Verdict v, T.Reason[] memory r, uint8[] memory sets) = gacct.status();
+        assertVerdict(v, T.Verdict.NotSatisfied);
+        assertReason(r[0], T.Reason.Suspended);
+        assertEq(sets[0], T.RESTRICT_FULL_STOP | T.RESTRICT_DERISK_ONLY);
+        assertFalse(canRepay(gacct), "the principal's full stop still closes repayment");
+        vm.prank(agent);
+        vm.expectRevert();
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        vm.prank(user);
+        reg.resume(b, keccak256("key rotated"));
+        assertEq(uint8(reg.bindingOf(b).state), uint8(T.BindingState.Active));
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        assertEq(desk.debt(address(gacct)), 101);
+
+        // a resume lifts the same stop and also reopens the record: the principal's share is gone, and the leaked key
+        // acts at once, until the principal suspends the binding again
+        vm.revertToState(held);
+        vm.prank(guardian);
+        reg.resume(b, keccak256("own response ended"));
+        assertEq(reg.stopOf(user, subjectAgent, address(specs), specId, guardian).bindingId, bytes32(0));
+        assertEq(uint8(reg.bindingOf(b).state), uint8(T.BindingState.Active));
+        assertEq(reg.bindingOf(b).restrictions, 0);
+        vm.prank(agent);
+        gacct.execute(address(desk), 0, abi.encodeCall(LendingDesk.borrow, (1)));
+        assertEq(desk.debt(address(gacct)), 101);
+        vm.prank(user);
+        reg.suspend(b, T.RESTRICT_FULL_STOP, bytes32(0), keccak256("leak again"));
+        assertFalse(canRepay(gacct));
+    }
 }
